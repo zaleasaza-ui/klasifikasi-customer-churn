@@ -1,9 +1,13 @@
 
 from pathlib import Path
 
-import joblib
 import pandas as pd
 import streamlit as st
+
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
 
 st.set_page_config(
     page_title="Klasifikasi Customer Churn",
@@ -11,48 +15,64 @@ st.set_page_config(
     layout="centered"
 )
 
-# MEMUAT MODEL LANGSUNG
-MODEL_PATH = Path(__file__).resolve().parent / "model.joblib"
-
-
+# MELATIH MODEL LANGSUNG DARI CSV
 @st.cache_resource
 def load_model():
-    return joblib.load(MODEL_PATH)
+    file_path = Path(__file__).resolve().parent / "Telco-Customer-Churn.csv"
+    df = pd.read_csv(file_path)
+
+    features = [
+        "tenure",
+        "Contract",
+        "InternetService",
+        "MonthlyCharges",
+        "TechSupport"
+    ]
+
+    df = df.dropna(subset=features + ["Churn"]).copy()
+
+    X = df[features]
+    y = df["Churn"].map({"No": 0, "Yes": 1})
+
+    numeric_features = ["tenure", "MonthlyCharges"]
+    categorical_features = [
+        "Contract",
+        "InternetService",
+        "TechSupport"
+    ]
+
+    preprocessing = ColumnTransformer([
+        ("numeric", "passthrough", numeric_features),
+        ("categorical", OneHotEncoder(handle_unknown="ignore"),
+         categorical_features)
+    ])
+
+    model = Pipeline([
+        ("preprocessing", preprocessing),
+        ("classifier", RandomForestClassifier(
+            n_estimators=100,
+            random_state=42,
+            class_weight="balanced"
+        ))
+    ])
+
+    model.fit(X, y)
+    return model
 
 
 # DESAIN
 st.markdown("""
 <style>
-.stApp {
-    background-color: #f5f9ff;
-}
-
-.block-container {
-    max-width: 850px;
-    padding-top: 2rem;
-}
-
-h1 {
-    color: #183b63;
-    font-weight: 750;
-}
-
-h2, h3 {
-    color: #244d75;
-}
-
+.stApp {background-color: #f5f9ff;}
+.block-container {max-width: 850px; padding-top: 2rem;}
+h1 {color: #183b63; font-weight: 750;}
+h2, h3 {color: #244d75;}
 div[data-testid="stForm"] {
     background-color: #ffffff;
     border: 1px solid #d5e5f3;
     border-radius: 12px;
     padding: 20px;
 }
-
-div[data-baseweb="select"] > div,
-div[data-testid="stNumberInput"] {
-    border-radius: 8px;
-}
-
 div.stFormSubmitButton > button {
     background-color: #397fa8;
     color: white;
@@ -60,16 +80,11 @@ div.stFormSubmitButton > button {
     border-radius: 8px;
     font-weight: 600;
 }
-
 div.stFormSubmitButton > button:hover {
     background-color: #245e85;
     color: white;
 }
-
-div[data-testid="stAlert"] {
-    border-radius: 9px;
-}
-
+div[data-testid="stAlert"] {border-radius: 9px;}
 .footer {
     text-align: center;
     color: #8299ae;
@@ -113,11 +128,9 @@ with col2:
             stroke-linejoin="round"/>
       <circle cx="26" cy="91" r="16" fill="#d2e8f8"/>
       <circle cx="26" cy="86" r="5" fill="#397fa8"/>
-      <path d="M15 105 Q26 91 37 105"
-            fill="#397fa8"/>
-      <path d="M8 119 L27 119"
-            stroke="#579bc4" stroke-width="4"
-            stroke-linecap="round"/>
+      <path d="M15 105 Q26 91 37 105" fill="#397fa8"/>
+      <path d="M8 119 L27 119" stroke="#579bc4"
+            stroke-width="4" stroke-linecap="round"/>
     </svg>
     </div>
     """, unsafe_allow_html=True)
@@ -125,17 +138,12 @@ with col2:
 
 # FORM DATA PELANGGAN
 st.subheader("Data Pelanggan")
-st.write(
-    "Masukkan informasi pelanggan berikut untuk melakukan prediksi."
-)
+st.write("Masukkan informasi pelanggan berikut untuk melakukan prediksi.")
 
 with st.form("form_prediksi"):
-
     tenure = st.number_input(
         "Lama Berlangganan (Bulan)",
-        min_value=0,
-        max_value=100,
-        value=12
+        min_value=0, max_value=100, value=12
     )
 
     contract = st.selectbox(
@@ -150,9 +158,7 @@ with st.form("form_prediksi"):
 
     monthly_charges = st.number_input(
         "Biaya Bulanan ($)",
-        min_value=0.0,
-        value=70.0,
-        step=1.0
+        min_value=0.0, value=70.0, step=1.0
     )
 
     tech_support = st.selectbox(
@@ -160,29 +166,25 @@ with st.form("form_prediksi"):
         ["Yes", "No", "No internet service"]
     )
 
-    submit = st.form_submit_button(
-        "Prediksi Customer Churn"
-    )
+    submit = st.form_submit_button("Prediksi Customer Churn")
 
 
 # HASIL PREDIKSI
 if submit:
-
     try:
-        model = load_model()
+        with st.spinner("Sedang memproses prediksi..."):
+            model = load_model()
 
-        data = pd.DataFrame([{
-            "tenure": tenure,
-            "Contract": contract,
-            "InternetService": internet,
-            "MonthlyCharges": monthly_charges,
-            "TechSupport": tech_support
-        }])
+            data = pd.DataFrame([{
+                "tenure": tenure,
+                "Contract": contract,
+                "InternetService": internet,
+                "MonthlyCharges": monthly_charges,
+                "TechSupport": tech_support
+            }])
 
-        hasil = int(model.predict(data)[0])
-        probabilitas = (
-            float(model.predict_proba(data)[0][1]) * 100
-        )
+            hasil = int(model.predict(data)[0])
+            probabilitas = float(model.predict_proba(data)[0][1]) * 100
 
         st.subheader("Hasil Klasifikasi")
 
@@ -192,12 +194,7 @@ if submit:
             st.success("Tidak Churn (Tetap Berlangganan)")
 
         st.write("**Kode:**", hasil)
-        st.write(
-            f"**Probabilitas Churn:** {probabilitas:.2f}%"
-        )
-
-    except FileNotFoundError:
-        st.error("File model.joblib tidak ditemukan.")
+        st.write(f"**Probabilitas Churn:** {probabilitas:.2f}%")
 
     except Exception as e:
         st.error(f"Terjadi kesalahan: {e}")
