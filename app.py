@@ -1,6 +1,8 @@
 
-import os
-import requests
+from pathlib import Path
+
+import joblib
+import pandas as pd
 import streamlit as st
 
 st.set_page_config(
@@ -9,10 +11,14 @@ st.set_page_config(
     layout="centered"
 )
 
-API_URL = os.getenv(
-    "API_URL",
-    "http://127.0.0.1:8000"
-) + "/predict"
+# MEMUAT MODEL LANGSUNG
+MODEL_PATH = Path(__file__).resolve().parent.parent / "model.joblib"
+
+
+@st.cache_resource
+def load_model():
+    return joblib.load(MODEL_PATH)
+
 
 # DESAIN
 st.markdown("""
@@ -159,41 +165,37 @@ with st.form("form_prediksi"):
 # HASIL PREDIKSI
 if submit:
 
-    data = {
-        "tenure": tenure,
-        "Contract": contract,
-        "InternetService": internet,
-        "MonthlyCharges": monthly_charges,
-        "TechSupport": tech_support
-    }
-
     try:
-        response = requests.post(
-            API_URL,
-            json=data,
-            timeout=30
-        )
+        model = load_model()
 
-        response.raise_for_status()
-        hasil = response.json()
+        data = pd.DataFrame([{
+            "tenure": tenure,
+            "Contract": contract,
+            "InternetService": internet,
+            "MonthlyCharges": monthly_charges,
+            "TechSupport": tech_support
+        }])
+
+        hasil = int(model.predict(data)[0])
+        probabilitas = float(model.predict_proba(data)[0][1]) * 100
 
         st.subheader("Hasil Klasifikasi")
 
-        if hasil["kode"] == 1:
+        if hasil == 1:
             st.error("Churn (Berhenti Berlangganan)")
         else:
             st.success("Tidak Churn (Tetap Berlangganan)")
 
-        st.write("**Kode:**", hasil["kode"])
-
-        probabilitas = hasil["probabilitas_churn"] * 100
-
+        st.write("**Kode:**", hasil)
         st.write(
             f"**Probabilitas Churn:** {probabilitas:.2f}%"
         )
 
-    except requests.exceptions.RequestException:
-        st.error("API tidak dapat dihubungi.")
+    except FileNotFoundError:
+        st.error("File model.joblib tidak ditemukan.")
+
+    except Exception as e:
+        st.error(f"Terjadi kesalahan: {e}")
 
 st.markdown("""
 <div class="footer">
