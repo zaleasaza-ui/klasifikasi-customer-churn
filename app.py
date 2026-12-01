@@ -12,7 +12,7 @@ st.set_page_config(
 )
 
 # MEMUAT MODEL LANGSUNG
-MODEL_PATH = Path(__file__).resolve().parent.parent / "model.joblib"
+MODEL_PATH = Path(__file__).resolve().parent / "model.joblib"
 
 
 @st.cache_resource
@@ -79,6 +79,7 @@ div[data-testid="stAlert"] {
 </style>
 """, unsafe_allow_html=True)
 
+
 # JUDUL DAN STIKER
 col1, col2 = st.columns([5, 1])
 
@@ -121,7 +122,8 @@ with col2:
     </div>
     """, unsafe_allow_html=True)
 
-# FORM
+
+# FORM DATA PELANGGAN
 st.subheader("Data Pelanggan")
 st.write(
     "Masukkan informasi pelanggan berikut untuk melakukan prediksi."
@@ -162,6 +164,7 @@ with st.form("form_prediksi"):
         "Prediksi Customer Churn"
     )
 
+
 # HASIL PREDIKSI
 if submit:
 
@@ -177,7 +180,9 @@ if submit:
         }])
 
         hasil = int(model.predict(data)[0])
-        probabilitas = float(model.predict_proba(data)[0][1]) * 100
+        probabilitas = (
+            float(model.predict_proba(data)[0][1]) * 100
+        )
 
         st.subheader("Hasil Klasifikasi")
 
@@ -197,6 +202,8 @@ if submit:
     except Exception as e:
         st.error(f"Terjadi kesalahan: {e}")
 
+
+# FOOTER
 st.markdown("""
 <div class="footer">
     Klasifikasi Customer Churn | Random Forest
